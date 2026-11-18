@@ -64,6 +64,8 @@ canonical GitHub login to displayed column label:
 | altendky | k |
 | secemp9 | n |
 | coderabbitai[bot] | 🐇 |
+| copilot-pull-request-reviewer[bot] | 🧑‍✈️ |
+| general-wisdom/ticketbot-reviewers | 🎟️ |
 
 Use canonical logins for API lookup and matching. Unconfigured reviewers keep
 their logins as labels; collisions are disambiguated with logins. Keep nickname
