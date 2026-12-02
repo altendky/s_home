@@ -20,6 +20,10 @@ When creating or modifying shared instructions, preserve the intended scope.
 Requirements must come from the repository or the requested workflow, rather
 than the current user’s personal setup.
 
+Before adding a requirement to shared code, configuration, or instructions,
+identify its repository or user-requested basis. Global personal policy alone
+is insufficient. Check the final diff for personal-policy leakage.
+
 # Configuration Locations
 
 Prefer established standard locations when available and tool-neutral locations
