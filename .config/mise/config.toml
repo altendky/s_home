@@ -11,6 +11,7 @@ disable_tools = ["rust"]
 
 [tool_alias]
 bs = "github:bambulab/BambuStudio"
+bitwarden = "github:bitwarden/clients"
 codex = "npm:@openai/codex"
 grip = "pipx:grip"
 
@@ -59,7 +60,8 @@ claude-code = "latest"
 just = "latest"
 mold = "latest"
 
-bitwarden = "latest"
+# CLI 2026.11 renamed the standard archives from bw-* to bw-bit-*.
+bitwarden = { version = "latest", version_prefix = "cli-v", asset_pattern = "bw-bit-linux-{{ version }}.zip" }
 mitmproxy = "latest"
 "cargo:rust-script" = "latest"
 zig = "latest"

@@ -1,0 +1,31 @@
+version = 1
+revision = 5
+requires-python = ">=3.10"
+
+[options]
+exclude-newer = "2026-11-30T18:34:59.551027265Z"
+
+[[package]]
+name = "mergify-cli"
+version = "2026.11.29"
+source = { registry = "https://pypi.org/simple/" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/be/2a/5b042b561e35b8dfb53db9df9dc1b9833432b699786e9dbf8929900e5120/mergify_cli-2026.11.29-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:1d9800a8e82570c72732e4d3cee4c79ee4e83f297c5b8b4b92678cc1a7f35520", size = 9034039, upload-time = "2026-11-30T15:38:30.991Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/95/8ed76edf0b5ecc3752f2ed817d67468e9ec05225006b00437f6ae118e3a4/mergify_cli-2026.11.29-py3-none-macosx_11_0_arm64.whl", hash = "sha256:13af631940f109a5e6398335eb75ffeb88b548b1c6dffa9014c640edff5655cd", size = 8395071, upload-time = "2026-11-30T15:38:33.291Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/0b/04cd4cc46df7a6402527459755fae10541211d35f1984c9a4b5a7c2c6905/mergify_cli-2026.11.29-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:6bb40137da2fd0c0371667637916667b0b96a314787002ff9fbd0d37dbe70770", size = 9614436, upload-time = "2026-11-30T15:38:35.245Z" },
+    { url = "https://files.pythonhosted.org/packages/51/6f/330c3a105236ed50dbfd9c4d53e3f09640e134b7b2353ac283e833987ee6/mergify_cli-2026.11.29-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:69c0bbdf1ff533fca4e64bb9a6d40a81b14993fa62ededf37718c9ef9954ec32", size = 10254924, upload-time = "2026-11-30T15:38:37.427Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/51/b54a802c8f33402ae1e3dc93cbe049541f935fba00bffd4821bdcf5de128/mergify_cli-2026.11.29-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:0aa5dadec7266b39bad5ee5a2954cda4e22b3bd9654d98bd053e9a72d87593ab", size = 9624751, upload-time = "2026-11-30T15:38:39.58Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/ad/f6570540af8c8d9dd30179caf600ec0b8919aa535976d68b9f1c7224061f/mergify_cli-2026.11.29-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:9f76b976da28188e59fbefe13e8463f885c79028dc5c559946bb3da5089f760d", size = 10333754, upload-time = "2026-11-30T15:38:41.603Z" },
+    { url = "https://files.pythonhosted.org/packages/94/ef/f5fe5ce1e8b23064b5f52a9c789eb0df31633851616ea3bdce6e3e309d5c/mergify_cli-2026.11.29-py3-none-win_amd64.whl", hash = "sha256:fa62e5b6877e1289bab6d91f97448879803a251cd55a5057572227d1ee170e1b", size = 8695140, upload-time = "2026-11-30T15:38:43.967Z" },
+]
+
+[[package]]
+name = "mise-pypi-tool-environment"
+version = "0.0.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "mergify-cli" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mergify-cli", specifier = "==2026.11.29" }]
