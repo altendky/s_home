@@ -1,7 +1,7 @@
 approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 sandbox_mode = "workspace-write"
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 service_tier = "default"
 check_for_update_on_startup = false
@@ -123,6 +123,18 @@ trust_level = "trusted"
 trust_level = "trusted"
 
 [projects."/home/altendky/repos/motley-more"]
+trust_level = "trusted"
+
+[projects."/home/altendky/repos/free-disk-space"]
+trust_level = "trusted"
+
+[projects."/home/altendky/repos/PyQt5-stubs"]
+trust_level = "trusted"
+
+[projects."/home/altendky/repos/sos"]
+trust_level = "trusted"
+
+[projects."/home/altendky/repos/gw/scrapers"]
 trust_level = "trusted"
 
 [tui]
@@ -272,3 +284,25 @@ type = "command"
 command = '"/home/altendky/.codex/hooks/codex_mise.py"'
 timeout = 10
 statusMessage = "Preparing the session mise environment"
+
+[mcp_servers.hamster]
+url = "https://assistant.home.fstab.net:8123/api/hamster_mcp"
+enabled = true
+
+[mcp_servers.hamster.oauth]
+client_id = "http://127.0.0.1:19876"
+callback_port = 19876
+callback_url = "http://127.0.0.1:19876/callback"
+
+[mcp_servers.gphotos_inspection]
+command = "/home/altendky/.local/bin/gphotos-mcp"
+enabled = true
+startup_timeout_sec = 20
+tool_timeout_sec = 150
+
+[mcp_servers.gphotos_inspection.env]
+GP_COOKIES_FILE = "/home/altendky/.config/gphotos-inspection/cookies.txt"
+GP_EXPECTED_ACCOUNT = "kyle.altendorf@gmail.com"
+GP_ACCOUNT_INDEX = "0"
+MCP_TRANSPORT = "stdio"
+GP_CACHE_DIR = "/data/tmp/agents/GhaGVRiMFP/photos-inspection-cache"
