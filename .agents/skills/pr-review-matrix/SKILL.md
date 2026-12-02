@@ -37,9 +37,12 @@ Honor the user's scope through these options:
 ```
 
 Rich-rendered terminal output is the default; `--rich` selects it explicitly.
-It wraps to the terminal width and supports clickable links in supporting terminals.
+It fits the table to the terminal width, elides long PR titles and reviewer labels
+with an ellipsis, and supports clickable links in supporting terminals.
 Use `--no-rich` to print plain Markdown for piping. When presenting the matrix in
 chat, always run the helper with `--no-rich` and render that Markdown in the response.
+Separate report sections with one blank line. Omit the legend and nickname key
+by default; use `--verbose` to include both when requested.
 
 Use `--authored-only` for the outgoing-only view. Repeat `--repo` for multiple
 repositories. Other options are `--state open|closed|all`,
@@ -63,6 +66,8 @@ canonical GitHub login to displayed column label:
 | j3m7 | j |
 | altendky | k |
 | secemp9 | n |
+| gw-ticketbot[bot] | T |
+| gw-auditbot[bot] | A |
 | coderabbitai[bot] | 🐇 |
 | copilot-pull-request-reviewer[bot] | 🧑‍✈️ |
 | general-wisdom/ticketbot-reviewers | 🎟️ |
@@ -105,7 +110,7 @@ Prefix a PR title with **⛔** only when GitHub's GraphQL `mergeable` field is
 calculated, not confirmation that the branch is conflict-free. Do not infer
 conflicts from failed checks, requested changes, or a generic blocked state.
 Missing or invalid mergeability data is an error. Include the prefix in the
-legend, and keep the full title and existing reviewer/queue indicators.
+verbose legend, and keep the full title and existing reviewer/queue indicators.
 
 ## Queue column
 
@@ -122,7 +127,8 @@ This skill only reads queue settings; it never enables auto-merge or enqueues PR
 Return the helper's table in chat with linked PR numbers, full titles, one
 centered column per reviewer, **Q** last, and pending totals. Put the
 **Pending requests** label in the second column, leaving its first cell empty. Include scope, excluded draft count,
-observation time, legend, and nickname key. Keep PRs without reviewers visible.
+observation time. Include the legend and nickname key only with `--verbose`.
+Keep PRs without reviewers visible.
 Put the user's authored PRs first, followed by other people's PRs they are reviewing.
 Leave the first column's header empty and use **Authoring** as the second
 column's header (above the PR titles). Insert a secondary header row with

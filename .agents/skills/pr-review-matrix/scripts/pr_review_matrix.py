@@ -525,7 +525,7 @@ def markdown(value):
     return text
 
 
-def render(prs, aliases, user, exclude_bots=False):
+def render(prs, aliases, user, exclude_bots=False, verbose=False):
     """Render dynamic reviewer columns, preserving empty rows and pending totals."""
     if not prs:
         return "No matching PRs."
@@ -612,6 +612,8 @@ def render(prs, aliases, user, exclude_bots=False):
         )
         + " |"
     )
+    if not verbose:
+        return "\n".join(lines)
     lines.extend(
         [
             "",
@@ -635,15 +637,34 @@ def render(prs, aliases, user, exclude_bots=False):
 def print_rich(report):
     """Render Markdown with medium-gray author indicators in centered table cells."""
     from rich.console import Console
-    from rich.markdown import Markdown, TableDataElement
+    from rich.markdown import Markdown, TableDataElement, TableElement
+    from rich.text import Text
 
     class AuthorCell(TableDataElement):
         def on_leave(self, context):
             if self.justify == "center" and self.content.plain == "•":
                 self.content.stylize("#888888")
 
+    class CompactTable(TableElement):
+        """Let Markdown supply separation without blank table edges."""
+
+        def __rich_console__(self, console, options):
+            for table in super().__rich_console__(console, options):
+                table.show_edge = False
+                # Set the text options so Rich can still shrink these columns to fit.
+                for column in table.columns[1:-1]:
+                    for cell in (column.header, *column.cells):
+                        if isinstance(cell, Text):
+                            cell.no_wrap = True
+                            cell.overflow = "ellipsis"
+                yield table
+
     class ReviewMarkdown(Markdown):
-        elements = {**Markdown.elements, "td_open": AuthorCell}
+        elements = {
+            **Markdown.elements,
+            "td_open": AuthorCell,
+            "table_open": CompactTable,
+        }
 
     Console().print(ReviewMarkdown(report, hyperlinks=True))
 
@@ -736,7 +757,9 @@ async def build_report(args):
         "authored" if args.authored_only else "authored, review requested, or reviewed"
     )
     scope = f"{', '.join(repos)} · user: {user} · {participation} · {args.state} PRs · {drafts} drafts excluded · fetched {observed_at}"
-    return markdown(scope) + "\n\n" + render(prs, aliases, user, args.exclude_bots)
+    return markdown(scope) + "\n\n" + render(
+        prs, aliases, user, args.exclude_bots, verbose=args.verbose
+    )
 
 
 def failure_messages(error):
@@ -768,6 +791,9 @@ def main(argv=None):
     parser.add_argument("--state", choices=["open", "closed", "all"], default="open")
     parser.add_argument("--include-drafts", action="store_true")
     parser.add_argument("--exclude-bots", action="store_true")
+    parser.add_argument(
+        "--verbose", action="store_true", help="Include the legend and nickname key"
+    )
     parser.add_argument(
         "--rich",
         action=argparse.BooleanOptionalAction,

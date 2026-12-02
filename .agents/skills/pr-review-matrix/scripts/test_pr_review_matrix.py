@@ -58,6 +58,7 @@ def report_args(**overrides):
         "authored_only": False,
         "exclude_bots": False,
         "include_drafts": False,
+        "verbose": False,
         "aliases": Path(__file__).resolve().parent.parent / "reviewer-aliases.json",
     }
     values.update(overrides)
@@ -204,7 +205,7 @@ class ReviewMatrixTests(unittest.TestCase):
         self.assertIn("|  | Authoring | author | Q |", table)
         self.assertIn("and lines | • |  |", table)
         self.assertIn("|  | **Pending requests** | 0 |  |", table)
-        self.assertIn("• PR author", table)
+        self.assertNotIn("• PR author", table)
 
     def test_bot_author_column_respects_exclude_bots(self):
         raw = raw_pr(["j3m7"])
@@ -359,7 +360,7 @@ class ReviewMatrixTests(unittest.TestCase):
                     self.assertIn("|  | Authoring | k | other | Q |", report)
                     self.assertIn("scope-pr-2 | 🟠 | • |  |", report)
                     self.assertIn("scope-pr-3 | 💬 | • |  |", report)
-                    self.assertIn("k = altendky", report)
+                self.assertNotIn("k = altendky", report)
 
     def test_queue_states_and_queue_precedence(self):
         prs = []
@@ -1006,19 +1007,90 @@ class ReviewMatrixTests(unittest.TestCase):
             )
             self.assertEqual(process.call_count, 1)
 
+    @trio_test
+    async def test_verbose_controls_report_explanations(self):
+        pr = matrix.resolve_pr("example/repo", raw_pr(["j3m7"]), [])
+        reports = []
+        for verbose in (False, True):
+            with patch.object(matrix, "fetch_prs", return_value=[pr]):
+                report = await matrix.build_report(report_args(verbose=verbose))
+            reports.append(report)
+            for explanation in ("Title prefix:", "Q:", "• PR author", "Nicknames:"):
+                self.assertEqual(explanation in report, verbose)
+            self.assertNotIn("\n\n\n", report)
+            self.assertIn("| author | j | Q |", report)
+        self.assertTrue(reports[1].startswith(reports[0] + "\n\n"))
+
+    def test_rich_uses_one_blank_line_between_sections(self):
+        from rich.console import Console
+
+        pr = matrix.resolve_pr("example/repo", raw_pr(["j3m7"]), [])
+        report = "Scope\n\n" + matrix.render(
+            [pr], {"j3m7": "j"}, "author", verbose=True
+        )
+        output = io.StringIO()
+        with patch("rich.console.Console", return_value=Console(file=output, width=200)):
+            matrix.print_rich(report)
+        lines = [line.rstrip() for line in output.getvalue().splitlines()]
+        self.assertEqual(lines[1], "")
+        self.assertIn("Authoring", lines[2])
+        for index, line in enumerate(lines[:-1]):
+            if not line:
+                self.assertTrue(lines[index + 1], "Repeated blank separator")
+        legend_start = next(i for i, line in enumerate(lines) if "Title prefix:" in line)
+        self.assertEqual(lines[legend_start - 1], "")
+        self.assertIn("Pending requests", lines[legend_start - 2])
+
+    def test_rich_elides_long_titles_and_reviewer_headers_at_narrow_width(self):
+        from rich.console import Console
+
+        title = "A long pull request title with enough words to wrap in the terminal"
+        reviewer_label = "A very long reviewer name that should stay on one line"
+        authored = matrix.resolve_pr("example/repo", raw_pr(["j3m7"]), [])
+        authored.title = title
+        reviewing = matrix.resolve_pr(
+            "example/repo",
+            {**raw_pr(["author"]), "number": 8, "user": {"login": "j3m7"}},
+            [],
+        )
+        report = matrix.render([authored, reviewing], {"j3m7": reviewer_label}, "author")
+
+        for width in (60, 160):
+            with self.subTest(width=width):
+                output = io.StringIO()
+                console = Console(file=output, width=width)
+                with patch("rich.console.Console", return_value=console):
+                    matrix.print_rich(report)
+                lines = output.getvalue().lstrip("\n").splitlines()
+                self.assertEqual(len(lines), 6, output.getvalue())
+                header, _, authored_row, reviewing_header, _, _ = lines
+                if width == 60:
+                    for row in (header, reviewing_header):
+                        self.assertRegex(row, r"A very long reviewer.*…")
+                    self.assertRegex(authored_row, r"A long pull request.*…")
+                else:
+                    for row in (header, reviewing_header):
+                        self.assertIn(reviewer_label, row)
+                    self.assertIn(title, authored_row)
+
     def test_no_rich_outputs_plain_markdown(self):
         report = matrix.render(
             [matrix.resolve_pr("example/repo", raw_pr(), [])], {}, "author"
         )
-        for options in (["--no-rich"], ["--rich", "--no-rich"]):
+        for options in (
+            ["--no-rich"],
+            ["--rich", "--no-rich"],
+            ["--no-rich", "--verbose"],
+        ):
             output = io.StringIO()
             with (
                 self.subTest(options=options),
-                patch.object(matrix, "build_report", return_value=report),
+                patch.object(matrix, "build_report", return_value=report) as build,
                 redirect_stdout(output),
             ):
                 self.assertEqual(matrix.main(options), 0)
             self.assertEqual(output.getvalue(), report + "\n")
+            self.assertEqual(build.call_args.args[0].verbose, "--verbose" in options)
 
     def test_default_and_explicit_rich_render_table_and_clickable_pr(self):
         from rich.console import Console
