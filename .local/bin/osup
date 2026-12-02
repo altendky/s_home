@@ -24,6 +24,67 @@ mise_pin_report_is_excluded() {
     return 1
 }
 
+# Keep a failed lock refresh from breaking subsequent locked installs. Sidecars
+# must be backed up too: locking can rewrite graphs and prune older versions.
+mise_update_tools() (
+    local backup paths path
+    local rollback=0
+    local -a lock_paths=()
+
+    paths=$(
+        mise -C "$HOME" lock --global --sidecars --json |
+            /usr/bin/jq -r '.[] | .lockfile, .root'
+    ) || return 1
+    if [[ -z "$paths" ]]; then
+        echo "(no global mise lockfile found; run 'mise lock --global' first)" >&2
+        return 1
+    fi
+    backup=$(mktemp -d) || return 1
+
+    # ShellCheck does not recognize this nested function's EXIT-trap invocation.
+    # shellcheck disable=SC2329
+    cleanup_mise_locks() {
+        local rc=$?
+        if (( rollback )); then
+            echo "(restoring previous mise lockfile and dependency graphs)" >&2
+            for path in "${lock_paths[@]}"; do
+                if ! rm -rf -- "$path" ||
+                    { [[ -e "$backup$path" ]] &&
+                        ! cp -a -- "$backup$path" "${path%/*}/"; }; then
+                    echo "(restore failed; mise lock backup retained at $backup)" >&2
+                    return 1
+                fi
+            done
+        fi
+        rm -rf -- "$backup"
+        return "$rc"
+    }
+    trap 'cleanup_mise_locks' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+
+    while IFS= read -r path; do
+        [[ "$path" == /* ]] || path="$HOME/$path"
+        # Resolve symlinks so the snapshot contains the files mise modifies.
+        path=$(realpath -m -- "$path") || return 1
+        lock_paths+=("$path")
+        if [[ -e "$path" ]]; then
+            cp -a --parents -- "$path" "$backup/" || return 1
+        fi
+    done <<< "$paths"
+
+    rollback=1
+    header "mise lock"
+    mise -C "$HOME" --yes lock --global --bump || return 1
+    header "mise lock check"
+    mise -C "$HOME" lock --global --check || return 1
+    rollback=0
+
+    header "mise install"
+    mise -C "$HOME" --yes install --locked
+)
+
 have_fwupdmgr=0
 if command -v fwupdmgr >/dev/null 2>&1; then
     have_fwupdmgr=1
@@ -62,15 +123,11 @@ sudo apt autoremove -y
 # Global `mise upgrade` can write npm versions without their dependency graphs,
 # breaking later locked installs. Lock first; --bump preserves exact config pins.
 # Running from $HOME avoids including a project config from the caller's cwd.
+mise_update_failed=0
 if (( have_mise )); then
-    header "mise lock"
-    if mise -C "$HOME" --yes lock --global --bump; then
-        header "mise install"
-        if ! mise -C "$HOME" --yes install --locked; then
-            echo "(mise install failed; continuing)"
-        fi
-    else
-        echo "(mise lock failed; skipping mise install and continuing)"
+    if ! mise_update_tools; then
+        mise_update_failed=1
+        echo "(mise update failed; continuing with reports)" >&2
     fi
 else
     echo "(mise not installed; skipping mise updates)"
@@ -197,3 +254,5 @@ if [[ -f /var/run/reboot-required ]]; then
 else
     echo "No reboot required."
 fi
+
+exit "$mise_update_failed"
