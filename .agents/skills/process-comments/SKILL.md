@@ -9,7 +9,7 @@ description: Evaluate and address existing GitHub PR review threads, with verifi
 
 ## User interaction convention
 
-Keep a separate decision for each thread, group, and draft reply. Use the current host's question interface when it is available and permitted for that kind of decision. Respect its limits on question counts, choices, and label lengths; split rounds into smaller batches when necessary. Labels, context, and decisions below describe the information to present, not a required tool schema or tabbed UI.
+When a step calls for a decision, keep it separate for each thread, group, or draft reply. Use the current host's question interface when it is available and permitted for that kind of decision. Respect its limits on question counts, choices, and label lengths; split rounds into smaller batches when necessary. Labels, context, and decisions below describe the information to present, not a required tool schema or tabbed UI.
 
 If an appropriate interface is unavailable or disallowed, ask a concise direct question in the host's permitted conversation channel and let the user state their decision or revision in their own words. Preserve the required decisions even when the host cannot display every choice at once. A missing answer does not authorize implementation or posting.
 
@@ -19,18 +19,18 @@ Apply decisions and authorization already supplied in the current conversation; 
 
 1. **Validate and parse the input:**
    - Parse the full user request and all supplied references, not just the first token. Supported forms include:
-     - No input: infer the PR for the current branch.
+     - No PR or comment reference: infer the PR for the current branch, including when the request supplies processing directions only.
      - PR reference: PR URL or bare PR number → **PR-wide mode**.
      - Comment reference: PR review comment URL containing `#discussion_r123`, `#r123`, or `/files#r123`, or an `r1234567890` token with PR context → **selected-comments mode**.
      - Multiple comment references: pasted comment URLs separated by whitespace → **selected-comments mode**.
      - Mixed PR and comment references: PR URL/number plus one or more comment URLs → **selected-comments mode**, with the PR reference used only to disambiguate repository/PR context.
-   - If no input is provided, attempt to identify the PR for the current branch: `gh pr view --json number --jq '.number'`. If this succeeds, use the returned PR number → **PR-wide mode**. If this fails (no PR associated with the current branch, or not on a branch), inform the user: "No input provided and no PR found for the current branch. Provide a comment URL, PR URL, PR number, or one or more PR review comment URLs." **Stop.**
+   - If no PR or comment reference is provided, attempt to identify the PR for the current branch: `gh pr view --json number --jq '.number'`. If this succeeds, use the returned PR number → **PR-wide mode**. If this fails, ask for a PR URL, PR number, or review comment URL. **Stop.**
    - If the input contains `/issues/` → **stop** and inform the user: "This appears to be an issue URL, not a PR review comment. Use the `process-issue` skill instead."
    - Extract all PR URLs and review comment URLs from the input. For each comment URL like `https://github.com/owner/repo/pull/123#discussion_r1234567890` or `https://github.com/owner/repo/pull/123/files#r1234567890`, extract the repository owner/name, PR number, and comment ID (the number after `r`).
    - If any comment references are present, enter **selected-comments mode**. Require all comment URLs and any explicit PR reference to point to the same repository and PR. If they do not, inform the user which references conflict and **stop**.
    - If no comment references are present and a PR URL like `https://github.com/owner/repo/pull/123` is provided, extract the repository owner/name and PR number → **PR-wide mode**.
    - If no comment references are present and a single bare number is provided, determine whether it refers to a PR: run `gh pr view <N> --json headRefName --jq '.headRefName'`. If the command succeeds, treat the number as a PR number → **PR-wide mode**. If the command fails, it is not a PR — inform the user and stop.
-   - Do not interpret bare numeric tokens as comment IDs when more than one token is provided; ask the user to provide PR review comment URLs or `r<comment-id>` references to avoid ambiguity.
+   - When multiple bare numbers are supplied as references, ask for PR review comment URLs or `r<comment-id>` references to disambiguate them.
    - If a token like `r1234567890` is provided, treat it as a comment ID only when repository and PR context are available from another argument or from the current branch PR. Otherwise, ask the user for a PR review comment URL and **stop**.
 
 2. **Fetch comment data and branch context:**
@@ -119,23 +119,13 @@ Apply decisions and authorization already supplied in the current conversation; 
      - If the working copy is clean: inform the user of the mismatch and offer to check out the correct branch.
      - If the working copy is dirty: inform the user of the mismatch **and** the uncommitted changes, and offer options: stash changes and switch, or stop so they can handle it manually.
 
-5. **Discover and select comments:**
+5. **Determine which threads to evaluate:**
 
-   **Prefetch optimization:** While presenting thread selections to the user (below), begin reading in the background the file contents referenced by candidate threads (using the `path` fields from the GraphQL results). These files will be needed for verification in step 7b regardless of which threads the user selects, and prefetching them during user decision-making overlaps I/O with wait time.
+   In PR-wide mode, start with all unresolved threads. In selected-comments mode, start with the referenced threads that remain active after step 3. Apply any scope or thread decisions the user already supplied. Evaluate the resulting working set by default without asking which threads to evaluate. Use the full context of each thread in the working set.
 
-   **Selected-comments mode:**
-   - Use only the selected threads that remain active after step 3; do not automatically ask about other unresolved threads on the PR.
-   - The selected threads are included in the working set without a selection question.
-   - If the user selected a comment in a thread with multiple comments, process the full thread context, not just the selected comment body.
+   **Optional screening:** If the user's request indicates they want to see, filter, or choose the threads before evaluation, honor that intent regardless of phrasing. Present the candidate threads with their author, file and line, comment link, and a brief excerpt or summary. Let the user select a subset in one response or make per-thread decisions to evaluate, reject, or skip. Wait for their selection before evaluating the screened threads, then include only the threads they chose to evaluate.
 
-   **PR-wide mode:**
-    - Collect a separate decision for each unresolved thread:
-      - **Label:** `file:line`
-      - **Context:** file path, line range, first line of comment body, author
-      - **Decisions:** `"Evaluate (Recommended)"`, `"Reject"`, `"Skip"`
-     - Collect all threads the user selected "Evaluate" for into the working set.
-
-   **Draft rejection replies:** After all selection choices have been collected, gather all rejected threads — both those rejected in this step and any queued for rejection from step 3. For each rejected thread, consider whether you have enough context to draft a suggested rejection reply. Collect a separate decision for each rejected thread:
+   **Draft rejection replies:** Gather any rejected threads from this step and step 3. For each rejected thread, consider whether you have enough context to draft a suggested rejection reply. Collect a separate decision for each rejected thread:
     - **Label:** `file:line`
     - **Context:** If a draft reply is available, present the full draft text and ask the user to accept or revise it. If no draft is possible, explain why (e.g., "I don't have enough context about why you want to reject this") and ask the user to provide the reply text.
     - **Decisions:** `"Accept draft (Recommended)"` (only if a draft was provided), `"Skip reply"`
