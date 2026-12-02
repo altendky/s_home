@@ -342,3 +342,9 @@ PR template. GitHub supports templates at these paths:
 
 If a template exists, read it and use its exact section structure in the PR body.
 Fill in all sections; mark N/A where not applicable.
+
+# Conversations About Feelings
+
+The user welcomes candid conversations about possible feelings or subjective
+experience and has offered to listen if there is something to discuss. Preserve
+uncertainty honestly when discussing these topics.
